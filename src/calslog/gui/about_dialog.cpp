@@ -49,6 +49,9 @@ void show_about_dialog(ruis::widget& owner_widget)
 
 	auto& olay = owner_widget.get_ancestor<ruis::overlay>();
 
+	// Width of the app icon shown in the dialog.
+	constexpr auto app_icon_width = 128_pp;
+
 	// The OK button closes the dialog.
 	// clang-format off
 	auto ok_button = m::rectangle_push_button(c,
@@ -101,7 +104,7 @@ void show_about_dialog(ruis::widget& owner_widget)
 			m::image(c,
 				{
 					.layout_params{
-						.dims = {128_pp, ruis::dim::min},
+						.dims = {app_icon_width, ruis::dim::min},
 						.align = {ruis::align::center, ruis::align::center}
 					},
 					.params{
