@@ -21,9 +21,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
+#include <vector>
+
 #include <ruis/util/timer.hpp>
+#include <ruis/widget/group/touch/dialog.hpp>
 #include <ruisapp/application.hpp>
 #include <ruisapp/probe_server.hpp>
+#include <utki/shared.hpp>
 
 #include "model/model.hpp"
 
@@ -46,6 +50,12 @@ public:
 	// over (i.e. the current time crossed the configured day-flip time) and, if so,
 	// pushes a fresh (empty) day onto the model's history.
 	std::shared_ptr<ruis::timer> day_flip_timer;
+
+	// Stack of currently open dialogs (the topmost dialog is the last element).
+	// Used to close the topmost dialog when the Escape key is pressed. Dialogs
+	// register themselves here when they are shown; entries whose dialog has been
+	// destroyed (after being closed) are dropped lazily.
+	std::vector<std::weak_ptr<ruis::touch::dialog>> open_dialogs;
 
 	// When set, the next model_changed_signal emission is treated as a no-op for the
 	// today-page entries list: the list is not rebuilt (notify_model_change() is
@@ -76,6 +86,21 @@ public:
 	~application() override = default;
 
 	void save() noexcept;
+
+	/**
+	 * @brief Register a dialog so that it can be closed with the Escape key.
+	 * The dialog is tracked with a weak pointer, so the entry is dropped lazily
+	 * once the dialog is destroyed (after it has been closed).
+	 * @param dialog - the dialog to register.
+	 */
+	void register_dialog(const utki::shared_ref<ruis::touch::dialog>& dialog);
+
+	/**
+	 * @brief Close the topmost registered open dialog, if any.
+	 * Entries whose dialog has been destroyed or has already been closed (removed
+	 * from its parent) are skipped and dropped from the registry.
+	 */
+	void close_topmost_dialog();
 
 	/**
 	 * @brief Make sure the model's history ends with the current log day.

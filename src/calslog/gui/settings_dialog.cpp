@@ -206,9 +206,18 @@ void show_settings_dialog(ruis::widget& owner_widget)
 	};
 
 	// The Save button is enabled only if the entered time is a valid time string.
-	// NOTE: capture the shared references by value, the handlers outlive this function.
-	auto update_save_button_state = [save_button](const ruis::text_string_widget& tw) {
-		save_button.get().set_enabled(is_valid_day_flip_time(utki::to_utf8(tw.get_string().get())));
+	// NOTE: keep only a weak reference to the Save button here. The button's click
+	// handler captures this dialog's fields by value, so capturing the button by a
+	// strong reference below would form a reference cycle
+	// (text input -> button -> day-flip-time field -> text input). The cycle would
+	// keep the whole field subtree alive, with dangling parent pointers, after the
+	// dialog is closed; the stale focused widget would then crash when the next key
+	// event walks its (dangling) parent chain.
+	std::weak_ptr<ruis::rectangle_push_button> weak_save_button = save_button;
+	auto update_save_button_state = [weak_save_button](const ruis::text_string_widget& tw) {
+		if (auto sb = weak_save_button.lock()) {
+			sb->set_enabled(is_valid_day_flip_time(utki::to_utf8(tw.get_string().get())));
+		}
 	};
 
 	auto& text_input = day_flip_time_field.get().get_text_input();
@@ -366,6 +375,9 @@ void show_settings_dialog(ruis::widget& owner_widget)
 		}
 	);
 	// clang-format on
+
+	// Register the dialog so that it can be dismissed with the Escape key.
+	application::inst().register_dialog(dialog);
 
 	// Show the dialog, focus the first text input field, and put the cursor at the
 	// end of its text on open.

@@ -471,6 +471,9 @@ void show_day_entries_dialog(ruis::widget& owner_widget, std::chrono::year_month
 	);
 	// clang-format on
 
+	// Register the dialog so that it can be dismissed with the Escape key.
+	application::inst().register_dialog(dialog);
+
 	// Show the dialog
 	c.get().post_to_ui_thread([olay = utki::make_shared_from(olay), dialog]() {
 		olay.get().push_back(dialog);

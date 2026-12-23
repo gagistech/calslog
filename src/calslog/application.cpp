@@ -118,6 +118,14 @@ application::application(
 		this->quit();
 	};
 
+	// Close the topmost open dialog when the Escape key is pressed. Dialogs
+	// register themselves via register_dialog() when they are shown.
+	this->window.gui.default_key_handler = [this](const ruis::key_event& e) {
+		if (e.action == ruis::button_action::press && e.combo.key == ruis::key::escape) {
+			this->close_topmost_dialog();
+		}
+	};
+
 	this->set_theme(this->settings.get().cur_theme);
 
 	this->window.gui.context.get().loader().mount_res_pack(this->get_res_file(this->res_path));
@@ -160,6 +168,29 @@ bool application::push_new_day()
 		return true;
 	}
 	return false;
+}
+
+void application::register_dialog(const utki::shared_ref<ruis::touch::dialog>& dialog)
+{
+	this->open_dialogs.push_back(utki::make_weak(dialog));
+}
+
+void application::close_topmost_dialog()
+{
+	// Walk the registry from the topmost dialog down, skipping entries whose
+	// dialog has been destroyed (after being closed) or has already been closed
+	// (removed from its parent), and close the first dialog that is still open.
+	while (!this->open_dialogs.empty()) {
+		auto dialog = this->open_dialogs.back().lock();
+		this->open_dialogs.pop_back();
+		if (!dialog || !dialog->parent()) {
+			continue;
+		}
+		// pop the entry before closing so that a subsequent Escape press closes
+		// the next dialog even if this one has not been removed yet.
+		dialog->close();
+		break;
+	}
 }
 
 void application::save() noexcept

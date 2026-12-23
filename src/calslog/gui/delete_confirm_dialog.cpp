@@ -32,6 +32,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <ruis/widget/widget.hpp>
 #include <utki/shared.hpp>
 
+#include "../application.hpp"
+
 #include "style.hpp"
 
 using namespace std::string_view_literals;
@@ -130,6 +132,9 @@ void show_delete_confirm_dialog(ruis::widget& owner_widget, std::function<void()
 		}
 	);
 	// clang-format on
+
+	// Register the dialog so that it can be dismissed with the Escape key.
+	application::inst().register_dialog(dialog);
 
 	// Show the dialog
 	c.get().post_to_ui_thread([olay = utki::make_shared_from(olay), dialog]() {
