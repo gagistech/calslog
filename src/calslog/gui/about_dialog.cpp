@@ -27,6 +27,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <ruis/widget/group/overlay.hpp>
 #include <ruis/widget/group/touch/dialog.hpp>
 #include <ruis/widget/label/gap.hpp>
+#include <ruis/widget/label/image.hpp>
 #include <ruis/widget/label/text.hpp>
 #include <ruis/widget/widget.hpp>
 #include <utki/shared.hpp>
@@ -38,6 +39,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "util.hpp"
 
 using namespace std::string_view_literals;
+using namespace ruis::length_literals;
 
 namespace calslog {
 
@@ -46,6 +48,9 @@ void show_about_dialog(ruis::widget& owner_widget)
 	auto& c = owner_widget.context;
 
 	auto& olay = owner_widget.get_ancestor<ruis::overlay>();
+
+	// Width of the app icon shown in the dialog.
+	constexpr auto app_icon_width = 128_pp;
 
 	// The OK button closes the dialog.
 	// clang-format off
@@ -92,6 +97,23 @@ void show_about_dialog(ruis::widget& owner_widget)
 					 } }
 				},
 				c.get().localization.get().get("about_dialog:title"sv)
+			),
+			make_vert_gap(),
+			// The app icon, right below the title. No color is set on the image so it
+			// is rendered in its original colors.
+			m::image(c,
+				{
+					.layout_params{
+						.dims = {app_icon_width, ruis::dim::min},
+						.align = {ruis::align::center, ruis::align::center}
+					},
+					.params{
+						.specific{
+							.source = c.get().loader().load<ruis::res::image>("img_app_icon"sv),
+							.keep_aspect_ratio = true
+						}
+					}
+				}
 			),
 			make_vert_gap(),
 			m::text(c, {.params{ .text_string{.color = c.get().style().get_color_text_special() } }}, U"calslog"),
