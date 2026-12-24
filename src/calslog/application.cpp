@@ -261,9 +261,9 @@ std::unique_ptr<application> calslog::make_application(
 	p.add("probe-port", "probe server TCP port, default = 12555", [&](std::string_view v) {
 		unsigned long port_val = 0;
 
-		const auto res = std::from_chars(v.begin(), v.end(), port_val);
+		const auto res = std::from_chars(v.data(), v.data() + v.size(), port_val);
 
-		if (res.ec != std::errc{} || res.ptr != v.end() || port_val == 0 ||
+		if (res.ec != std::errc{} || res.ptr != v.data() + v.size() || port_val == 0 ||
 			port_val > std::numeric_limits<uint16_t>::max())
 		{
 			throw std::invalid_argument(utki::cat("invalid probe port: ", v));
