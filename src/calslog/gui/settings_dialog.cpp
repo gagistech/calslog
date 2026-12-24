@@ -172,6 +172,13 @@ void show_settings_dialog(ruis::widget& owner_widget)
 	auto save_button = make_button("save_button"sv, c.get().style().get_color_special());
 	auto cancel_button = make_button("cancel_button"sv, c.get().style().get_color_primary());
 
+	// NOTE: the handlers below capture weak references to the widgets they use, instead of shared
+	// references, to avoid creating shared reference cycles between the widgets and their handlers
+	// (e.g. the save button handler uses the text field, while the text field's text change handler
+	// uses the save button). A cycle would keep the whole dialog widgets alive after the dialog is
+	// closed and destroyed.
+	auto save_button_weak = utki::make_weak_from(save_button.get());
+
 	// Helper to create a gap with the standard vertical spacing
 	auto make_vert_gap = [&c]() {
 		return m::gap(c, {.layout_params{.dims = {ruis::dim::fill, c.get().style().get_len_gap()}}});
@@ -206,9 +213,10 @@ void show_settings_dialog(ruis::widget& owner_widget)
 	};
 
 	// The Save button is enabled only if the entered time is a valid time string.
-	// NOTE: capture the shared references by value, the handlers outlive this function.
-	auto update_save_button_state = [save_button](const ruis::text_string_widget& tw) {
-		save_button.get().set_enabled(is_valid_day_flip_time(utki::to_utf8(tw.get_string().get())));
+	auto update_save_button_state = [save_button_weak](const ruis::text_string_widget& tw) {
+		if (auto sb = save_button_weak.lock()) {
+			sb->set_enabled(is_valid_day_flip_time(utki::to_utf8(tw.get_string().get())));
+		}
 	};
 
 	auto& text_input = day_flip_time_field.get().get_text_input();
@@ -275,23 +283,37 @@ void show_settings_dialog(ruis::widget& owner_widget)
 		theme_selection_box.get().set_selection(size_t(s.cur_theme));
 	}
 
+	// NOTE: weak references are captured by the handler, to avoid shared reference cycles,
+	// see the comment at save_button_weak above.
+	auto day_flip_time_field_weak = utki::make_weak_from(day_flip_time_field.get());
+	auto language_selection_box_weak = utki::make_weak_from(language_selection_box.get());
+	auto theme_selection_box_weak = utki::make_weak_from(theme_selection_box.get());
+
 	// The Save button saves the entered day flip time and the selected language
 	// and theme to the settings storage and closes the dialog. If the language
 	// or theme changed, it also reloads the whole UI with the new settings.
 	// It is disabled (and thus cannot be clicked)
 	// if the entered time value is not a valid time string.
-	// NOTE: capture the shared references by value, the handlers outlive this function.
 	save_button.get().click_handler =
-		[day_flip_time_field, language_selection_box, theme_selection_box](ruis::push_button& b) {
-			const auto& ti = day_flip_time_field.get().get_text_input();
+		[day_flip_time_field_weak, language_selection_box_weak, theme_selection_box_weak](ruis::push_button& b) {
+			auto day_flip_time_field = day_flip_time_field_weak.lock();
+			auto language_selection_box = language_selection_box_weak.lock();
+			auto theme_selection_box = theme_selection_box_weak.lock();
+
+			if (!day_flip_time_field || !language_selection_box || !theme_selection_box) {
+				// the dialog widgets are already destroyed, nothing to save
+				return;
+			}
+
+			const auto& ti = day_flip_time_field->get_text_input();
 			auto text = utki::to_utf8(ti.get_string().get());
 			auto day_flip_minutes = parse_day_flip_time(text);
 
 			// NOTE: take a copy of the previous settings, since set() below mutates the stored model.
 			auto prev_settings = application::inst().settings.get();
-			const auto language_index = language_selection_box.get().get_selection();
+			const auto language_index = language_selection_box->get_selection();
 			// Convert the selection box index to a theme (0 = dark, 1 = light).
-			const auto theme = ruis::theme(theme_selection_box.get().get_selection());
+			const auto theme = ruis::theme(theme_selection_box->get_selection());
 
 			auto s = prev_settings;
 			s.day_flip_minutes = day_flip_minutes;
