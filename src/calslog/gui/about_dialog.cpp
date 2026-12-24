@@ -32,9 +32,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <utki/shared.hpp>
 #include <utki/unicode.hpp>
 
-#include "../application.hpp"
-
 #include "../../version.hxx"
+#include "../application.hpp"
 
 #include "style.hpp"
 #include "util.hpp"

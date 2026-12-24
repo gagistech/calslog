@@ -23,6 +23,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <charconv>
 #include <iomanip>
+#include <limits>
 #include <stdexcept>
 #include <system_error>
 
@@ -256,22 +257,21 @@ std::unique_ptr<application> calslog::make_application(
 		res_path = v;
 	});
 
-#ifdef DEBUG
+#	ifdef DEBUG
 	p.add("probe-port", "probe server TCP port, default = 12555", [&](std::string_view v) {
 		unsigned long port_val = 0;
 
-		const auto* first = v.data();
-		const auto* last = first + v.size();
+		const auto res = std::from_chars(v.begin(), v.end(), port_val);
 
-		const auto res = std::from_chars(first, last, port_val);
-
-		if (res.ec != std::errc{} || res.ptr != last || port_val == 0 || port_val > 65535) {
+		if (res.ec != std::errc{} || res.ptr != v.end() || port_val == 0 ||
+			port_val > std::numeric_limits<uint16_t>::max())
+		{
 			throw std::invalid_argument(utki::cat("invalid probe port: ", v));
 		}
 
 		probe_port = static_cast<uint16_t>(port_val);
 	});
-#endif
+#	endif
 
 	p.parse(args);
 #endif
