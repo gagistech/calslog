@@ -21,6 +21,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
+#include <cstdint>
 #include <vector>
 
 #include <ruis/util/timer.hpp>
@@ -76,7 +77,8 @@ public:
 
 	application(
 		bool windowed, //
-		std::string_view res_path
+		std::string_view res_path, //
+		uint16_t probe_port
 	);
 
 	application(const application&) = delete;

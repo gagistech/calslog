@@ -21,7 +21,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include "application.hpp"
 
+#include <charconv>
 #include <iomanip>
+#include <stdexcept>
+#include <system_error>
 
 #include <fsif/native_file.hpp>
 #include <ruis/res/tml.hpp>
@@ -52,7 +55,8 @@ constexpr auto day_flip_check_interval_ms = 60 * 1000;
 
 application::application(
 	bool windowed, //
-	std::string_view res_path
+	std::string_view res_path, //
+	uint16_t probe_port
 ) :
 	ruisapp::application({
 		.name = "calslog"s //
@@ -63,6 +67,10 @@ application::application(
 		{.dims = screen_dims, //
 		 .fullscreen = !windowed}
 	))
+#ifdef DEBUG
+	, //
+	probe_srv(probe_port)
+#endif
 {
 	// Make sure the application data directory exists
 	{
@@ -216,6 +224,7 @@ std::unique_ptr<application> calslog::make_application(
 	utki::span<std::string_view> args
 )
 {
+	uint16_t probe_port = ruisapp::default_probe_port;
 #if CFG_OS_NAME == CFG_OS_NAME_EMSCRIPTEN
 	bool windowed = true;
 	std::string res_path = "res/"s;
@@ -247,8 +256,25 @@ std::unique_ptr<application> calslog::make_application(
 		res_path = v;
 	});
 
+#ifdef DEBUG
+	p.add("probe-port", "probe server TCP port, default = 12555", [&](std::string_view v) {
+		unsigned long port_val = 0;
+
+		const auto* first = v.data();
+		const auto* last = first + v.size();
+
+		const auto res = std::from_chars(first, last, port_val);
+
+		if (res.ec != std::errc{} || res.ptr != last || port_val == 0 || port_val > 65535) {
+			throw std::invalid_argument(utki::cat("invalid probe port: ", v));
+		}
+
+		probe_port = static_cast<uint16_t>(port_val);
+	});
+#endif
+
 	p.parse(args);
 #endif
 
-	return std::make_unique<application>(windowed, res_path);
+	return std::make_unique<application>(windowed, res_path, probe_port);
 }
