@@ -34,6 +34,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <utki/unicode.hpp>
 
 #include "../../version.hxx"
+#include "../application.hpp"
 
 #include "style.hpp"
 #include "util.hpp"
@@ -147,6 +148,9 @@ void show_about_dialog(ruis::widget& owner_widget)
 		}
 	);
 	// clang-format on
+
+	// Register the dialog so that it can be dismissed with the Escape key.
+	application::inst().register_dialog(dialog);
 
 	// Show the dialog
 	c.get().post_to_ui_thread([olay = utki::make_shared_from(olay), dialog]() {

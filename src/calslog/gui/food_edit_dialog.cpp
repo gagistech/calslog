@@ -345,6 +345,9 @@ void show_food_edit_dialog(
 	);
 	// clang-format on
 
+	// Register the dialog so that it can be dismissed with the Escape key.
+	application::inst().register_dialog(dialog);
+
 	// Show the dialog, focus the first text input field, and put the cursor at the
 	// end of its text on open.
 	auto first_field = utki::make_shared_from(name_input);

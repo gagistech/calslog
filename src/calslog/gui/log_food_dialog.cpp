@@ -752,6 +752,9 @@ void show_log_food_dialog(ruis::widget& owner_widget, size_t edit_entry_index)
 	);
 	// clang-format on
 
+	// Register the dialog so that it can be dismissed with the Escape key.
+	application::inst().register_dialog(dialog);
+
 	// Show the dialog, focus the first text input field, and put the cursor at the
 	// end of its text on open.
 	auto first_field = utki::make_shared_from(fn_input);

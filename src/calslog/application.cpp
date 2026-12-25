@@ -21,7 +21,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include "application.hpp"
 
+#include <charconv>
 #include <iomanip>
+#include <limits>
+#include <stdexcept>
+#include <system_error>
 
 #include <fsif/native_file.hpp>
 #include <ruis/res/tml.hpp>
@@ -52,7 +56,8 @@ constexpr auto day_flip_check_interval_ms = 60 * 1000;
 
 application::application(
 	bool windowed, //
-	std::string_view res_path
+	std::string_view res_path, //
+	uint16_t probe_port
 ) :
 	ruisapp::application({
 		.name = "calslog"s //
@@ -63,6 +68,10 @@ application::application(
 		{.dims = screen_dims, //
 		 .fullscreen = !windowed}
 	))
+#ifdef DEBUG
+	, //
+	probe_srv(probe_port)
+#endif
 {
 	// Make sure the application data directory exists
 	{
@@ -118,6 +127,14 @@ application::application(
 		this->quit();
 	};
 
+	// Close the topmost open dialog when the Escape key is pressed. Dialogs
+	// register themselves via register_dialog() when they are shown.
+	this->window.gui.default_key_handler = [this](const ruis::key_event& e) {
+		if (e.action == ruis::button_action::press && e.combo.key == ruis::key::escape) {
+			this->close_topmost_dialog();
+		}
+	};
+
 	this->set_theme(this->settings.get().cur_theme);
 
 	this->window.gui.context.get().loader().mount_res_pack(this->get_res_file(this->res_path));
@@ -162,6 +179,29 @@ bool application::push_new_day()
 	return false;
 }
 
+void application::register_dialog(const utki::shared_ref<ruis::touch::dialog>& dialog)
+{
+	this->open_dialogs.push_back(utki::make_weak(dialog));
+}
+
+void application::close_topmost_dialog()
+{
+	// Walk the registry from the topmost dialog down, skipping entries whose
+	// dialog has been destroyed (after being closed) or has already been closed
+	// (removed from its parent), and close the first dialog that is still open.
+	while (!this->open_dialogs.empty()) {
+		auto dialog = this->open_dialogs.back().lock();
+		this->open_dialogs.pop_back();
+		if (!dialog || !dialog->parent()) {
+			continue;
+		}
+		// pop the entry before closing so that a subsequent Escape press closes
+		// the next dialog even if this one has not been removed yet.
+		dialog->close();
+		break;
+	}
+}
+
 void application::save() noexcept
 {
 	try {
@@ -185,6 +225,7 @@ std::unique_ptr<application> calslog::make_application(
 	utki::span<std::string_view> args
 )
 {
+	uint16_t probe_port = ruisapp::default_probe_port;
 #if CFG_OS_NAME == CFG_OS_NAME_EMSCRIPTEN
 	bool windowed = true;
 	std::string res_path = "res/"s;
@@ -216,8 +257,24 @@ std::unique_ptr<application> calslog::make_application(
 		res_path = v;
 	});
 
+#	ifdef DEBUG
+	p.add("probe-port", "probe server TCP port, default = 12555", [&](std::string_view v) {
+		unsigned long port_val = 0;
+
+		const auto res = std::from_chars(v.data(), v.data() + v.size(), port_val);
+
+		if (res.ec != std::errc{} || res.ptr != v.data() + v.size() || port_val == 0 ||
+			port_val > std::numeric_limits<uint16_t>::max())
+		{
+			throw std::invalid_argument(utki::cat("invalid probe port: ", v));
+		}
+
+		probe_port = static_cast<uint16_t>(port_val);
+	});
+#	endif
+
 	p.parse(args);
 #endif
 
-	return std::make_unique<application>(windowed, res_path);
+	return std::make_unique<application>(windowed, res_path, probe_port);
 }
