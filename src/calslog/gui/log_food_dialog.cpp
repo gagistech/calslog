@@ -54,6 +54,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using namespace std::string_literals;
 using namespace std::string_view_literals;
+using namespace ruis::length_literals;
 
 namespace {
 
@@ -314,8 +315,8 @@ void show_log_food_dialog(ruis::widget& owner_widget, size_t edit_entry_index)
 		is_editing ? ruis::string(utki::to_utf32(utki::to_string(editing_entry.mass))) : ruis::string(U"100")
 	);
 	// The number of servings field is built manually (instead of make_field) so
-	// that the row of preset buttons can be placed on a separate row between the
-	// field name and the field itself.
+	// that the field name is on its own row, and the (short) text input and the
+	// row of preset buttons share the row below the name.
 	auto num_servings_label = m::text(
 		c,
 		// clang-format off
@@ -331,17 +332,27 @@ void show_log_food_dialog(ruis::widget& owner_widget, size_t edit_entry_index)
 		// clang-format on
 		c.get().localization.get().get("log_food_dialog:num_servings"sv)
 	);
+	// The input has no clear (cross) button, since the preset buttons right next to
+	// it already provide a quick way to change the value. Its fixed width is 0, so
+	// the whole width comes from its weight (same as the preset buttons), and all
+	// of them share the row's space equally.
 	auto num_servings_input = m::rectangle_text_field(
 		c,
 		// clang-format off
 		{
-			.layout_params{.dims = {ruis::dim::fill, ruis::dim::min}},
+			.layout_params{
+				.dims = {0_pp, ruis::dim::min},
+				.weight = 1
+			},
 			.params{
 				.text_input{
 					.specific{
 						.hint = c.get().localization.get().get("log_food_dialog:num_servings_hint"sv),
 						.filter = make_decimal_filter()
 					}
+				},
+				.text_field{
+					.clear_button = false
 				}
 			}
 		},
@@ -373,8 +384,8 @@ void show_log_food_dialog(ruis::widget& owner_widget, size_t edit_entry_index)
 		return button;
 	};
 
-	// Assemble the number of servings field: the field name, then the row of preset
-	// buttons, then a small gap, then the field itself.
+	// Assemble the number of servings field: the field name on its own row, then a
+	// row with the short text input followed right after it by the preset buttons.
 	auto num_servings_field = m::column(
 		c,
 		// clang-format off
@@ -388,11 +399,12 @@ void show_log_food_dialog(ruis::widget& owner_widget, size_t edit_entry_index)
 			m::row(c,
 				{
 					.layout_params{
-						.dims = {ruis::dim::fill, ruis::dim::min}
+						.dims = {ruis::dim::fill, ruis::dim::min},
+						.align = {ruis::align::front, ruis::align::center}
 					}
 				},
 				{
-					make_num_button(std::u32string(U"0.25")), //
+					std::move(num_servings_input),
 					m::gap(c, {.layout_params{.dims = {c.get().style().get_len_gap_small(), ruis::dim::fill}}}),
 					make_num_button(std::u32string(U"0.5")), //
 					m::gap(c, {.layout_params{.dims = {c.get().style().get_len_gap_small(), ruis::dim::fill}}}),
@@ -402,9 +414,7 @@ void show_log_food_dialog(ruis::widget& owner_widget, size_t edit_entry_index)
 					m::gap(c, {.layout_params{.dims = {c.get().style().get_len_gap_small(), ruis::dim::fill}}}),
 					make_num_button(std::u32string(U"4"))
 				}
-			),
-			m::gap(c, {.layout_params{.dims = {0, c.get().style().get_len_gap_small()}}}),
-			std::move(num_servings_input)
+			)
 		} // clang-format on
 	);
 
